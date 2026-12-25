@@ -1,0 +1,44 @@
+/* Monterra Cleaner – colours come from the active GTK theme, only shapes are set here */
+.mc-root undershoot, .mc-root overshoot { background: none; box-shadow: none; }
+.mc-root { font-family: Inter, Ubuntu, sans-serif; }
+window.mc-window.csd, window.mc-window.csd:backdrop { border-top-left-radius: 0; border-top-right-radius: 0; }
+.mc-sidebar { padding: 22px 14px; }
+.mc-sidebar.light { background-color: #ECECEF; border-bottom-left-radius: 10px; }
+.mc-sidebar.dark { background-color: #232326; border-bottom-left-radius: 10px; }
+.maximized .mc-sidebar, .tiled .mc-sidebar, .solid-csd .mc-sidebar { border-radius: 0; }
+.mc-brand { font-size: 17px; font-weight: 700; }
+.mc-nav, .mc-nav row { background-color: transparent; }
+.mc-nav row { border-radius: 9px; padding: 0; margin-bottom: 2px; outline: none; }
+.mc-nav row:hover { background-color: alpha(@theme_fg_color, 0.05); }
+.mc-nav row:selected, .mc-nav row:selected:hover { background-color: alpha(@theme_selected_bg_color, 0.16); color: @theme_fg_color; }
+.mc-nav row:selected label { color: @theme_fg_color; }
+.mc-nav row:selected .mc-navname { font-weight: 700; }
+.mc-step { padding: 7px 10px; }
+.mc-step label { font-size: 13px; }
+.mc-step .mc-navsize { font-size: 11.5px; opacity: 0.55; font-feature-settings: "tnum"; }
+.mc-foot { font-size: 11px; opacity: 0.55; margin-left: 8px; }
+.mc-title { font-size: 24px; font-weight: 800; }
+.mc-desc { font-size: 13.5px; opacity: 0.78; }
+.mc-card { border-radius: 14px; padding: 12px 14px; border: 2px solid transparent; background-image: none;
+  background-color: alpha(@theme_fg_color, 0.045); box-shadow: none; }
+button.mc-card:hover { background-color: alpha(@theme_fg_color, 0.08); }
+button.mc-card:focus { border-color: alpha(@theme_selected_bg_color, 0.5); }
+button.mc-card:active { border-color: @theme_selected_bg_color; background-color: alpha(@theme_selected_bg_color, 0.12); }
+.mc-name { font-weight: 700; font-size: 14px; }
+.mc-small { font-size: 12px; opacity: 0.72; }
+.mc-size { font-size: 13px; font-weight: 600; font-feature-settings: "tnum"; }
+.mc-list { border-radius: 14px; background-color: alpha(@theme_fg_color, 0.035); }
+.mc-list row { padding: 10px 14px; border-bottom: 1px solid alpha(@theme_fg_color, 0.06); background: none; outline: none; }
+.mc-list row:focus { background-color: alpha(@theme_fg_color, 0.04); }
+.mc-list row:last-child { border-bottom: none; }
+.mc-pill { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background-color: alpha(#FF9F0A, 0.20); }
+.mc-paths { font-family: monospace; font-size: 11.5px; opacity: 0.8; }
+button.mc-flat { padding: 2px 6px; min-height: 24px; min-width: 20px; border: none; background: none; box-shadow: none; border-radius: 8px; }
+button.mc-flat:hover { background-color: alpha(@theme_fg_color, 0.08); }
+button.mc-link label { color: @theme_selected_bg_color; font-weight: 600; font-size: 13px; }
+.mc-bar { padding: 12px 24px; border-top: 1px solid alpha(@theme_fg_color, 0.09); }
+button.mc-go { border-radius: 9px; font-weight: 600; padding: 6px 22px; }
+.mc-note { border-radius: 14px; padding: 12px 14px; background-color: alpha(@theme_selected_bg_color, 0.10); }
+.mc-note.good { background-color: alpha(#28C04E, 0.13); }
+.mc-note.bad { background-color: alpha(#FF9F0A, 0.15); }
+progressbar.mc-progress trough, progressbar.mc-progress progress { min-height: 6px; border-radius: 3px; }
