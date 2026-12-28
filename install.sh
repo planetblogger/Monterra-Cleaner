@@ -4,6 +4,7 @@
 #   bash install.sh --text      install in the terminal
 #   bash install.sh --remove    remove, nothing stays behind
 #   options: --lang=de|en|es
+#   installing needs the Wayland session, removing works in every session
 set -u
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,7 +20,7 @@ for a in "$@"; do
     --remove|--uninstall) MODE=remove ;;
     --text|--yes|-y) TEXT=1 ;;
     --lang=*) L="${a#*=}" ;;
-    --help|-h) sed -n '2,6p' "$0"; exit 0 ;;
+    --help|-h) sed -n '2,7p' "$0"; exit 0 ;;
     *) echo "unknown option: $a"; exit 2 ;;
   esac
 done
@@ -27,18 +28,21 @@ done
 case "${L:0:2}" in
 de)
   T_ROOT="Bitte ohne sudo starten – Monterra Cleaner wird nur für dein Benutzerkonto installiert."
+  T_WAYLAND="Monterra Cleaner braucht die Wayland-Sitzung. Wähle auf dem Anmeldebildschirm „Cinnamon (Wayland)“."
   T_MISSING="Es fehlen Pakete. Bitte zuerst ausführen:"
   T_DONE="Fertig. Monterra Cleaner steht im Menü unter Systemverwaltung."
   T_REMOVED="Monterra Cleaner wurde vollständig entfernt."
   T_FAIL="Die Installation ist fehlgeschlagen." ;;
 es)
   T_ROOT="Inícialo sin sudo: Monterra Cleaner se instala solo para tu usuario."
+  T_WAYLAND="Monterra Cleaner necesita la sesión de Wayland. Elige «Cinnamon (Wayland)» en la pantalla de acceso."
   T_MISSING="Faltan paquetes. Ejecuta primero:"
   T_DONE="Listo. Monterra Cleaner está en el menú, en Administración."
   T_REMOVED="Monterra Cleaner se ha eliminado por completo."
   T_FAIL="La instalación ha fallado." ;;
 *)
   T_ROOT="Please start without sudo – Monterra Cleaner is installed for your user account only."
+  T_WAYLAND="Monterra Cleaner needs the Wayland session. Choose “Cinnamon (Wayland)” on the login screen."
   T_MISSING="Packages are missing. Please run first:"
   T_DONE="Done. You will find Monterra Cleaner in the menu under Administration."
   T_REMOVED="Monterra Cleaner has been removed completely."
@@ -60,13 +64,15 @@ if [ "$MODE" = remove ]; then
   exit 0
 fi
 
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${MONTERRA_SKIP_CHECK:-}" ]; then echo "$T_WAYLAND"; exit 1; fi
+
 if ! /usr/bin/python3 -c "import gi; gi.require_version('Gtk','3.0'); from gi.repository import Gtk; gi.require_foreign('cairo')" >/dev/null 2>&1; then
   echo "$T_MISSING"
   echo "  sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 librsvg2-common"
   exit 1
 fi
 
-if [ "$TEXT" = 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+if [ "$TEXT" = 0 ] && [ -n "${WAYLAND_DISPLAY:-}" ]; then
   exec /usr/bin/python3 "$SRC/installer.py"
 fi
 

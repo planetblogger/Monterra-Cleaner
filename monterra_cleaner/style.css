@@ -5,7 +5,7 @@ window.mc-window.csd, window.mc-window.csd:backdrop { border-top-left-radius: 0;
 .mc-sidebar { padding: 22px 14px; }
 .mc-sidebar.light { background-color: #ECECEF; border-bottom-left-radius: 10px; }
 .mc-sidebar.dark { background-color: #232326; border-bottom-left-radius: 10px; }
-.maximized .mc-sidebar, .tiled .mc-sidebar, .solid-csd .mc-sidebar { border-radius: 0; }
+.maximized .mc-sidebar, .tiled .mc-sidebar { border-radius: 0; }
 .mc-brand { font-size: 17px; font-weight: 700; }
 .mc-nav, .mc-nav row { background-color: transparent; }
 .mc-nav row { border-radius: 9px; padding: 0; margin-bottom: 2px; outline: none; }

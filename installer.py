@@ -52,8 +52,6 @@ class Installer(Gtk.Window):
     def __init__(self):
         super().__init__(resizable=False)
         css(self, "mc-window")
-        self.set_position(Gtk.WindowPosition.CENTER)
-        self.set_icon_from_file(os.path.join(HERE, "icons", "monterra-cleaner.svg"))
         self.hb = Gtk.HeaderBar(show_close_button=True)
         self.set_titlebar(self.hb)
         self.lang = LANG
@@ -121,7 +119,7 @@ class Installer(Gtk.Window):
 
 
 if __name__ == "__main__":
-    GLib.set_prgname("monterra-cleaner-installer")
+    GLib.set_prgname("monterra-cleaner")
     prov = Gtk.CssProvider()
     prov.load_from_path(os.path.join(HERE, "monterra_cleaner", "style.css"))
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)

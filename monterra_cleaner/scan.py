@@ -85,9 +85,6 @@ class State:
     def running_script(self, name):
         return any(os.path.basename(x) == name for a in self.procs for x in a[:3])
 
-    def icon_used(self, icon):
-        return any(re.search(r"^Icon=" + re.escape(icon) + r"\s*$", t, re.M) for t in self.starters.values())
-
 
 def xlet_installed(uuid):
     return any(os.path.exists(os.path.join(base, kind, uuid, "metadata.json"))
@@ -148,77 +145,122 @@ def favorite_edits(state, old, new=None):
 
 
 # ------------------------------------------------------------------ Monterra
-XLETS = {                                      # uuid: name, icon, folder with own data, further leftovers
+PACK = "Monterra Wallpaper Pack (4-Seasons)"                    # folders and extension keep the name of 1.0: Monterra Seasons
+# uuid: name, icon, folder with own data, further leftovers; others *@monterra are found without being listed
+XLETS = {
     "monterra-weather@monterra": ("Monterra Weather", "widget", None, [".cache/monterra-weather"]),
     "monterra-todo@monterra": ("Monterra To-Do", "widget", "monterra-todo", []),
     "monterra-notes@monterra": ("Monterra Notes", "widget", "monterra-notes", []),
     "monterra-clock@monterra": ("Monterra Clock", "widget", None, []),
     "monterra-media@monterra": ("Monterra Media Reminder", "widget", "monterra-media", []),
     "monterra-dock@monterra": ("Monterra Dock", "extension", None, [".config/monterra-dock-panels.txt"]),
-    "monterra-menubar@monterra": ("Monterra Menubar", "extension", None, []),
-    "monterra-window-shadows@monterra": ("Monterra Window Shadows", "extension", None, []),
     "monterra-window-size@monterra": ("Monterra Window Size", "extension", None,
                                       [".config/monterra/fenstergroessen.json"]),
+    "monterra-seasons@monterra": (PACK, "seasons", None, []),
 }
+# parts of the theme that ended with Monterra 1.8
+RETIRED = {"monterra-window-size@monterra", "monterra-fenstergroesse@monterra", "monterra-window-shadows@monterra",
+           "monterra-fenster@monterra"}
 REPLACED = {"monterra-fenstergroesse@monterra": "monterra-window-size@monterra",      # names up to 1.1
             "monterra-fenster@monterra": "monterra-window-shadows@monterra"}
+FILES_BLUR = "monterra-files-blur@monterra"                                       # belongs to Monterra Files
 UUID = re.compile(r"monterra-[\w-]+@monterra")
 
 
-def app_paths(name, icons=True):
-    p = [os.path.join(DATA, name), os.path.join(DATA, name + ".new"), os.path.join(CONFIG, name), os.path.join(CACHE, name),
-         os.path.join(BIN, name), os.path.join(APPS, name + ".desktop")]
-    return p + (glob.glob(HICOLOR + "/*/apps/" + name + ".*") if icons else [])
+def app_paths(name):
+    return [*(os.path.join(DATA, name), os.path.join(DATA, name + ".new"), os.path.join(CONFIG, name), os.path.join(CACHE, name),
+         os.path.join(BIN, name), os.path.join(APPS, name + ".desktop")), *glob.glob(HICOLOR + "/*/apps/" + name + ".*")]
+
+
+# program: name, icon, text, former names that no version uses any more
+PROGRAMS = {
+    "monterra-files": ("Monterra Files", "files", "Removed file manager", {}),
+    "monterra-disc-player": ("Monterra Disc Player", "disc", "Removed DVD and Blu-ray player", {"monterra-player": "Monterra Player"}),
+    "monterra-analog-audio-recorder": ("Monterra Analog Audio Recorder", "audio", "Removed recorder – your recordings stay",
+                                       {"monterra-analog": "Monterra Analog"}),
+    "monterra-seasons": (PACK, "seasons", "Removed wallpaper pack – your pictures stay", {}),
+}
+# menu entries that belong to the theme or to this program
+NOT_PROGRAMS = {"monterra-symbolwerkstatt", "monterra-cleaner"}
+
+
+def program_installed(name):
+    """the wallpaper pack has no program of its own, only its assistant"""
+    return os.path.isfile(os.path.join(DATA, name, "installer.py" if name == "monterra-seasons" else name + ".py"))
+
+
+def program_edits(state, name):
+    entry = name + ".desktop"
+    return mime_edits([entry]) + favorite_edits(state, entry, "nemo.desktop" if name == "monterra-files" else None)
 
 
 def monterra_programs(state):
-    # Monterra Files
-    if not os.path.isfile(DATA + "/monterra-files/monterra-files.py") and not state.running_script("monterra-files.py"):
-        paths = app_paths("monterra-files")
-        service = DATA + "/dbus-1/services/org.freedesktop.FileManager1.service"
-        if "monterra-files" in safe.read(service):              # never somebody else's
-            paths.append(service)
-        blur = "monterra-files-blur@monterra"
-        paths += xlet_paths(blur) + [DATA + "/cinnamon/extensions/" + blur]
-        yield Item("monterra-files", "monterra", "files", "Monterra Files", _("Removed file manager"), paths,
-                   mime_edits(["monterra-files.desktop"]) + xlet_edits(state, blur)
-                   + favorite_edits(state, "monterra-files.desktop", "nemo.desktop"), ticked=True)
-    # Monterra Disc Player
-    if not os.path.isfile(DATA + "/monterra-disc-player/monterra-disc-player.py") \
-            and not state.running_script("monterra-disc-player.py"):
-        yield Item("monterra-disc-player", "monterra", "disc", "Monterra Disc Player", _("Removed DVD and Blu-ray player"),
-                   app_paths("monterra-disc-player"),
-                   mime_edits(["monterra-disc-player.desktop"]) + favorite_edits(state, "monterra-disc-player.desktop"),
-                   ticked=True)
-    # its former name; no version uses these files any more
-    if not state.running_script("monterra-player.py"):
-        yield Item("monterra-player", "monterra", "disc", "Monterra Player", _("Former name of Monterra Disc Player"),
-                   app_paths("monterra-player"),
-                   mime_edits(["monterra-player.desktop"]) + favorite_edits(state, "monterra-player.desktop"), ticked=True)
+    known = set(NOT_PROGRAMS)
+    for name, (title, icon, text, former) in PROGRAMS.items():
+        known |= {name, *former}
+        if not program_installed(name) and not state.running_script(name + ".py"):
+            paths, edits = app_paths(name), program_edits(state, name)
+            if name == "monterra-files":
+                service = DATA + "/dbus-1/services/org.freedesktop.FileManager1.service"
+                if "monterra-files" in safe.read(service):      # never somebody else's
+                    paths.append(service)
+                paths += xlet_paths(FILES_BLUR)
+                edits += xlet_edits(state, FILES_BLUR)
+            yield Item(name, "monterra", icon, title, _(text), paths, edits, ticked=True)
+        for old, old_title in former.items():
+            if not state.running_script(old + ".py"):
+                yield Item(old, "monterra", icon, old_title, _("Former name of %s") % title, app_paths(old),
+                           program_edits(state, old), ticked=True)
+    # programs this version does not know yet: only if a starter is left whose program is surely gone
+    for name in sorted({os.path.basename(p).removesuffix(".desktop") for p in state.starters}
+                       | {os.path.basename(p) for p in ls(BIN)}):
+        if name not in known and re.fullmatch(r"monterra-[a-z0-9-]+", name) and starter_leads_nowhere(state, name):
+            entry = os.path.join(APPS, name + ".desktop")
+            title = starter_name(entry, state.starters.get(entry, "")).removesuffix(".desktop")
+            yield Item(name, "monterra", "starter", title, _("Removed Monterra program"), app_paths(name),
+                       program_edits(state, name), ticked=True)
+
+
+def starter_leads_nowhere(state, name):
+    if os.path.lexists(os.path.join(DATA, name)):
+        return False
+    script = safe.read(os.path.join(BIN, name))
+    if script:
+        return os.path.join(DATA, name) + "/" in script
+    command = starter_command(state.starters.get(os.path.join(APPS, name + ".desktop"), ""))
+    return bool(command) and program_missing(command)
 
 
 def xlet_paths(uuid):
-    return ([os.path.join(SPICES, uuid), os.path.join(OLD_SPICES, uuid)]
+    """settings, translations and what is left of the files themselves"""
+    return ([os.path.join(SPICES, uuid), os.path.join(OLD_SPICES, uuid)] + [os.path.join(DATA, "cinnamon", k, uuid) for k in XLET_KINDS]
             + glob.glob(LOCALE + "/*/LC_MESSAGES/" + uuid + ".mo") + glob.glob(LOCALE + "/*/LC_MESSAGES/" + uuid + ".*.mo"))
 
 
 def monterra_xlets(state):
-    found = set(XLETS) | set(REPLACED)
-    for p in ls(SPICES) + ls(OLD_SPICES):
-        found.add(os.path.basename(p))
+    found = set(XLETS)
+    ended = xlet_installed("monterra-lock-screen@monterra") or os.path.exists(CONFIG + "/monterra/lock-screen.off")  # since 1.8
+    for folder in (SPICES, OLD_SPICES, *(os.path.join(DATA, "cinnamon", k) for k in XLET_KINDS)):
+        found |= {os.path.basename(p) for p in ls(folder)}
     for p in glob.glob(LOCALE + "/*/LC_MESSAGES/monterra-*@monterra*.mo"):
         found.add(re.sub(r"(@monterra).*", r"\1", os.path.basename(p)))
     for key in ("enabled-applets", "enabled-desklets", "enabled-extensions"):
         found |= {list_uuid(key, e) for e in state.lists[key]}
-    for uuid in sorted(u for u in found if UUID.fullmatch(u) and u != "monterra-files-blur@monterra"):
+    for uuid in sorted(u for u in found if UUID.fullmatch(u) and u != FILES_BLUR):
         name, icon, own, more = XLETS.get(uuid, (uuid.split("@")[0].replace("-", " ").title(), "extension", None, []))
-        here = xlet_installed(uuid)
-        paths, text = [], _("Removed widget") if icon == "widget" else _("Removed extension of the desktop")
-        if uuid in REPLACED and here and xlet_installed(REPLACED[uuid]):      # both there: the old one is left over
-            paths, here = [DATA + "/cinnamon/extensions/" + uuid], False
+        # motion and lock screen are switched off, but the pack is there: its settings stay for the next time
+        here = xlet_installed(uuid) or uuid == "monterra-seasons@monterra" and program_installed("monterra-seasons")
+        text = _("Removed widget") if icon == "widget" else _("Removed extension of the desktop")
+        if uuid == "monterra-seasons@monterra":        # the pack itself has an entry of its own
+            text = _("Motion and lock screen of the wallpaper pack")
+        if uuid in RETIRED and here and ended:
+            here = False
+            text = _("No longer part of Monterra")
+        elif uuid in REPLACED and here and xlet_installed(REPLACED[uuid]):    # both there: the old one is left over
+            here = False
             text = _("Replaced by a newer version")
         if not here:
-            yield Item(uuid, "monterra", icon, name, text, paths + xlet_paths(uuid) + [os.path.join(HOME, m) for m in more],
+            yield Item(uuid, "monterra", icon, name, text, xlet_paths(uuid) + [os.path.join(HOME, m) for m in more],
                        xlet_edits(state, uuid), ticked=True)
         if own:
             folder = os.path.join(DATA, own)
@@ -232,10 +274,44 @@ def monterra_xlets(state):
                            [p for p in glob.glob(folder + "/*-removed-*.json") if age(p) > 30], personal=True)
 
 
+def monterra_seasons():
+    """The pictures also work without the extension, so they are never ticked."""
+    folder = safe.seasons_folder()
+    if not folder or xlet_installed("monterra-seasons@monterra") or program_installed("monterra-seasons"):
+        return
+    names = [os.path.basename(p) for p in ls(folder)]
+    ours = [os.path.join(folder, n) for n in names if safe.SEASONS.fullmatch(n)]
+    if ours and not wallpaper_used("Monterra Seasons"):
+        yield Item("monterra-seasons:pictures", "monterra", "image", _("%s: wallpapers") % PACK,
+                   _("They also work without the moving parts – remove them only if you no longer want them"),
+                   [folder] if len(ours) == len(names) else ours, personal=True)
+    listed = CONFIG + "/cinnamon/backgrounds/user-folders.lst"
+    if not os.path.lexists(folder) and folder in safe.read(listed).splitlines():
+        yield Item("monterra-seasons:list", "monterra", "seasons", _("%s: entry of the picture folder") % PACK,
+                   _("The folder is gone, but still in the list of wallpapers"), ticked=True,
+                   edits=[Edit(_("Entry in the list of wallpaper folders"), lambda: safe.rewrite(
+                       listed, "".join(x for x in safe.read(listed).splitlines(True) if x.rstrip("\r\n") != folder)))])
+
+
+def wallpaper_used(folder):
+    """Cinnamon keeps the wallpaper in different places depending on the version: look into all of them"""
+    marks = (folder.encode(), folder.replace(" ", "%20").encode())
+    for top in (CONFIG + "/dconf", CONFIG + "/cinnamon", HOME + "/.local/state/cinnamon"):
+        for where, _dirs, files in os.walk(top):
+            for n in files:
+                if n != "user-folders.lst":
+                    try:
+                        with open(os.path.join(where, n), "rb") as f:
+                            text = f.read(5_000_000)
+                    except OSError:
+                        continue
+                    if any(m in text for m in marks):
+                        return True
+    return False
+
+
 GTK4_BLOCK = re.compile(r"\n*/\* monterra-gtk4 – Anfang.*?/\* monterra-gtk4 – Ende \*/\n?", re.S)
 SETTINGS_MARK = "Monterra – Starter für Cinnamons Systemeinstellungen"
-
-
 # what gtk4_apps.py writes: allowed while Monterra is there – and forbidden (!) after its own removal, which
 # keeps every other theme from Flatpak programs
 FLATPAK_RIGHTS = ({"~/.themes:ro", "~/.icons:ro", "xdg-config/gtk-4.0:ro", "xdg-config/gtk-3.0:ro"},
@@ -289,9 +365,8 @@ def monterra_theme(state):
     paths += [p for p in ls(DATA + "/monterra") if p != waiting] if own_symbols else [DATA + "/monterra"]
     paths += [APPS + "/monterra-symbolwerkstatt.desktop", HOME + "/monterra-installer.log"]
     paths += glob.glob(HICOLOR + "/*/apps/monterra-symbolwerkstatt.png")
-    web = [p for p in glob.glob(HICOLOR + "/*/apps/monterra-webapp-*.png")]
     if not any(re.search(r"^Icon=\S*monterra-webapp", t, re.M) for t in state.starters.values()):
-        paths += web + [DATA + "/monterra-webapps"]            # web apps still use them otherwise
+        paths += glob.glob(HICOLOR + "/*/apps/monterra-webapp-*.png") + [DATA + "/monterra-webapps"]  # web apps still use them otherwise
     edits = []
     css = CONFIG + "/gtk-4.0/gtk.css"
     if not os.path.islink(css) and GTK4_BLOCK.search(safe.read(css)):
@@ -346,14 +421,68 @@ def restore_icons(local):
     return out
 
 
-def monterra_system(state):
+LOGIN_PICTURES = "/usr/share/backgrounds/Monterra-Seasons"
+# Puts the login screen back to what it was before the wallpaper pack: only the three lines the pack
+# had changed, from its own note of the old values. A fixed text, run as root with python3 -I -c.
+LOGIN_BACK = r"""
+import json, os, re, sys
+s = sys.argv[1]
+conf, saved = s + "/etc/lightdm/slick-greeter.conf", s + "/etc/lightdm/slick-greeter.monterra-seasons.json"
+keys = ("background", "background-color", "draw-user-backgrounds")
+try:
+    old = json.load(open(saved, encoding="utf-8"))
+    values = {k: v for k, v in old["values"].items() if k in keys and isinstance(v, str) and "\n" not in v}
+    was_there = bool(old["file"])
+except (OSError, ValueError, KeyError, AttributeError, TypeError):
+    values, was_there = {}, True
+out, inside, done = [], False, False
+for line in open(conf, encoding="utf-8").read().splitlines():
+    if line.strip().startswith("["):
+        inside = line.strip() == "[Greeter]"
+        out.append(line)
+        if inside and not done:
+            out += ["%s=%s" % i for i in values.items()]
+            done = True
+        continue
+    m = inside and re.match(r"\s*([\w-]+)\s*=", line)
+    if not (m and m.group(1) in keys):
+        out.append(line)
+if not was_there and all(x.strip() in ("", "[Greeter]") for x in out):
+    os.unlink(conf)
+else:
+    with open(conf + ".new", "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+    os.chmod(conf + ".new", 0o644)
+    os.replace(conf + ".new", conf)
+"""
+
+
+def seasons_login():
+    """login picture of the wallpaper pack; needs the password"""
+    if program_installed("monterra-seasons"):
+        return
+    s = SYSTEM
+    found = [p for p in (s + LOGIN_PICTURES, s + "/etc/lightdm/slick-greeter.monterra-seasons.json") if os.path.lexists(p)]
+    if not found:
+        return
+    away = "rm -rf -- " + " ".join(map(shlex.quote, found))
+    if LOGIN_PICTURES + "/" in safe.read(s + "/etc/lightdm/slick-greeter.conf"):
+        # still to be seen: never ticked, and the files only go once the former settings are back
+        yield Item("monterra-seasons:login", "monterra", "seasons", _("%s: login screen") % PACK,
+                   _("Still in use – your former login screen comes back"), details=found, size=safe.size(found),
+                   root=["/usr/bin/python3 -I -c %s %s && %s" % (shlex.quote(LOGIN_BACK), shlex.quote(s), away)])
+    else:
+        yield Item("monterra-seasons:login", "monterra", "seasons", _("%s: login screen") % PACK,
+                   _("Copy of the wallpaper for the login screen – no longer in use"), ticked=True, details=found, size=safe.size(found), root=[away])
+
+
+def monterra_system():
     """copies for the login screen, the start screen and the wallpaper list; needs the password"""
     if theme_installed():
         return
     s = SYSTEM
     login = "".join(safe.read(f) for f in glob.glob(s + "/etc/lightdm/*.conf") + glob.glob(s + "/etc/lightdm/*.conf.d/*"))
-    login_uses = "monterra" in login.lower()
-    if login_uses or other_users():
+    if "monterra" in login.replace(LOGIN_PICTURES, "").lower() or other_users():
         return                                 # someone may still see it
     found = []
     if not re.search(r"/backgrounds/monterra", background(), re.I):
@@ -454,7 +583,7 @@ def starter_name(path, text):
     return m.group(1).strip() if m else os.path.basename(path)
 
 
-def broken_starters(state):
+def broken_starters():
     for folder, id, title, text in (
             (CONFIG + "/autostart", "autostart", _("Start entries without a program"),
              _("They try to start a removed program at every login")),
@@ -715,7 +844,7 @@ BROWSERS = (("Firefox", ".cache/mozilla/firefox/*", ("firefox", "firefox-bin", "
             ("LibreWolf", ".cache/librewolf", ("librewolf",)),
             ("Thunderbird", ".cache/thunderbird", ("thunderbird", "thunderbird-bin")))
 # more than a cache: changes that are not uploaded yet, local history, large downloads, parts of running programs
-KEEP_CACHE = re.compile(r"^(\.|mozilla$|thumbnails$|monterra|dconf|gvfs|ibus|fcitx|keyring|at-spi|jetbrains|google/androidstudio|google$|rclone|"
+KEEP_CACHE = re.compile(r"^(\.|thumbnails$|monterra|dconf|gvfs|ibus|fcitx|keyring|at-spi|jetbrains|google$|rclone|"
                         r"duplicity|deja-dup|borg|restic|kopia|vorta|huggingface|torch|whisper|ollama|lm-studio|gnome-boxes|wine|"
                         r"evolution|flatpak|sessions|xsession|cinnamon|nemo|obexd|tracker|bazel|ccache|sccache|onedrive|dropbox|nextcloud|"
                         r"insync|megasync|syncthing|obsidian|joplin|zotero|darktable|digikam|calibre|kdenlive|shotwell|geeqie)", re.I)
@@ -780,8 +909,8 @@ def system_files():
 def scan(problem=None):
     """All leftovers. A part that fails is left out and reported, the others still work."""
     state, out = State(), []
-    for part in (lambda: monterra_programs(state), lambda: monterra_xlets(state), lambda: monterra_theme(state),
-                 lambda: monterra_system(state), lambda: broken_starters(state), old_spices, flatpaks,
+    for part in (lambda: monterra_programs(state), lambda: monterra_xlets(state), monterra_seasons, seasons_login, lambda: monterra_theme(state),
+                 monterra_system, broken_starters, old_spices, flatpaks,
                  lambda: old_configs(state), lambda: caches(state), system_files, residual_packages):
         try:
             out += [i for i in part() if i]

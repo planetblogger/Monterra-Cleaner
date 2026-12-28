@@ -1,13 +1,16 @@
 # Monterra Cleaner – the window, in the layout of the Monterra family
 # License: GPL-3.0-or-later
 import os
+import sys
 import threading
 
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
+os.environ["GDK_BACKEND"] = "wayland"          # the import below opens the display already
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
+del os.environ["GDK_BACKEND"]                  # not for the programs started from here
 
 from . import VERSION, safe  # noqa: E402
 from .app import group_name, what  # noqa: E402
@@ -147,7 +150,6 @@ class Window(Gtk.ApplicationWindow):
         super().__init__(application=app, title=NAME)
         css(self, "mc-window")
         self.set_default_size(1070, 780)
-        self.set_icon_name("monterra-cleaner")
         self.items, self.busy, self.result, self.problems = [], False, None, []
         self._header()
         body = css(Gtk.Box(), "mc-root")
@@ -353,7 +355,6 @@ class Window(Gtk.ApplicationWindow):
             self.cards[key].set_sensitive(not mode)
         self.go.set_sensitive(False)
         self.progress.set_visible(bool(mode))
-        self.sum.get_parent().set_visible(True)
         self.sum.set_text({"search": _("Searching …"), "clean": _("Cleaning up …")}.get(mode, ""))
         self.hint.set_text("")
         if mode:
@@ -517,9 +518,24 @@ class Window(Gtk.ApplicationWindow):
         return True
 
 
+def no_wayland():
+    """no window possible: say it in the terminal and as a notification"""
+    text = _("Monterra Cleaner needs the Wayland session. Choose “Cinnamon (Wayland)” on the login screen.")
+    print(text, file=sys.stderr)
+    try:
+        Gio.bus_get_sync(Gio.BusType.SESSION, None).call_sync(
+            "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
+            GLib.Variant("(susssasa{sv}i)", (NAME, 0, "monterra-cleaner", NAME, text, [], {}, -1)), None, 0, 2000, None)
+    except GLib.Error:
+        pass
+    return 1
+
+
 def run():
-    GLib.set_prgname("monterra-cleaner")
+    GLib.set_prgname("monterra-cleaner")       # Wayland finds the menu entry and its icon by this name
     GLib.set_application_name(NAME)
+    if not Gdk.Display.get_default():
+        return no_wayland()
     app = Gtk.Application(application_id=APP_ID)
 
     def activate(_a):

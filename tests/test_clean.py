@@ -203,6 +203,146 @@ class Monterra(Base):
         self.assertEqual([os.path.basename(p) for p in i[u + ":old"].paths], ["list-2-removed-2026-11-27.json"])
         self.assertFalse(i[u + ":old"].ticked)
 
+    def test_half_deleted_and_unknown_extension(self):
+        put(".local/share/cinnamon/extensions/monterra-lock-screen@monterra/extension.js")            # metadata.json is gone
+        put(".config/cinnamon/spices/monterra-something-new@monterra/1.json")
+        i = self.items()
+        self.assertEqual({k: v.title for k, v in i.items()}, {"monterra-lock-screen@monterra": "Monterra Lock Screen",
+                                                              "monterra-something-new@monterra": "Monterra Something New"})
+        self.go()
+        self.assertFalse([p for p in tree() if "@monterra" in p])
+
+    def test_retired_extensions(self):
+        olds = ["monterra-fenster@monterra", "monterra-fenstergroesse@monterra", "monterra-window-shadows@monterra",
+                "monterra-window-size@monterra"]
+        for u in olds:
+            put(".local/share/cinnamon/extensions/%s/metadata.json" % u)
+        put(".themes/Monterra/index.theme")
+        put(".config/monterra/fenstergroessen.json")
+        # up to Monterra 1.7.3 only the former names are left over, the others are in use
+        self.assertEqual(sorted(self.items()), olds[:2])
+        shutil.rmtree(HOME + "/.themes")
+        self.assertNotIn(HOME + "/.config/monterra", [p for i in self.items().values() for p in i.paths])
+        put(".themes/Monterra/index.theme")
+        put(".local/share/cinnamon/extensions/monterra-lock-screen@monterra/metadata.json")
+        self.assertEqual(sorted(self.items()), olds)                 # 1.8 dropped them
+        self.go()
+        self.assertTrue(scan.xlet_installed("monterra-lock-screen@monterra") and not any(map(scan.xlet_installed, olds)))
+        self.assertNotIn(".config/monterra/fenstergroessen.json", tree())
+
+    def test_recorder(self):
+        n = "monterra-analog-audio-recorder"
+        for p in (".config/%s/settings.json", ".config/%s/cover", ".cache/%s/covers/a.2.json", ".local/bin/%s",
+                  ".local/share/applications/%s.desktop", ".local/share/icons/hicolor/scalable/apps/%s.svg"):
+            put(p % n)
+        put(".config/monterra-analog/settings.json")
+        music = put("Music/Monterra Analog Audio Recorder/a.wav")
+        self.lists = {"favorite-apps": [n + ".desktop", "x.desktop"]}
+        self.assertEqual(sorted(self.items()), ["monterra-analog", n])
+        put(".local/share/%s/%s.py" % (n, n))
+        self.assertEqual(list(self.items()), ["monterra-analog"])
+        os.unlink(HOME + "/.local/share/%s/%s.py" % (n, n))
+        self.go()
+        self.assertTrue(os.path.exists(music))
+        self.assertFalse([p for p in tree() if "monterra-analog" in p])
+        self.assertEqual(self.lists["favorite-apps"], ["x.desktop"])
+
+    def test_unknown_program(self):
+        put(".local/share/applications/monterra-new.desktop", "[Desktop Entry]\nName=Monterra New\nExec=\"%s/.local/bin/monterra-new\"\n" % HOME)
+        put(".local/bin/monterra-new", "#!/bin/sh\nexec /usr/bin/python3 \"%s/.local/share/monterra-new/monterra-new.py\"\n" % HOME)
+        put(".config/monterra-new/settings.json")
+        put(".config/monterra-other/settings.json")                  # no starter: not certain, not shown
+        put(".local/bin/monterra-tool", "#!/bin/sh\necho my own\n")
+        self.assertEqual({k: v.title for k, v in self.items().items()}, {"monterra-new": "Monterra New"})
+        put(".local/share/monterra-new/monterra-new.py")
+        self.assertEqual(self.items(), {})
+        shutil.rmtree(HOME + "/.local/share/monterra-new")
+        self.go()
+        self.assertEqual({p for p in tree() if "monterra-" in p and "/" in p}, {".config/monterra-other", ".config/monterra-other/settings.json",
+                                                                                 ".local/bin/monterra-tool"})
+
+    def test_seasons(self):
+        u, w = "monterra-seasons@monterra", "Pictures/Monterra Seasons/"
+        real, safe.GLib.get_user_special_dir = safe.GLib.get_user_special_dir, lambda _d: HOME + "/Pictures"
+        try:
+            for s in ("Spring", "Summer", "Autumn", "Winter"):
+                for v in ("Light", "Dark"):
+                    put(w + "Monterra-%s-%s.jpg" % (s, v))
+            lst = put(".config/cinnamon/backgrounds/user-folders.lst", HOME + "/Pictures\n" + HOME + "/Pictures/Monterra Seasons\n")
+            put(".config/cinnamon/spices/%s/1.json" % u)
+            put(".local/share/locale/de/LC_MESSAGES/%s.mo" % u)
+            meta = put(".local/share/cinnamon/extensions/%s/metadata.json" % u)
+            self.assertEqual(self.items(), {})                       # installed
+            os.unlink(meta)
+            i = self.items()
+            self.assertEqual({k: v.ticked for k, v in i.items()}, {u: True, "monterra-seasons:pictures": False})
+            put(".config/cinnamon/state", "file://%s/Pictures/Monterra%%20Seasons/Monterra-Winter-Dark.jpg" % HOME)
+            self.assertNotIn("monterra-seasons:pictures", self.items())             # still the wallpaper
+            os.unlink(HOME + "/.config/cinnamon/state")
+            mine = put(w + "my own.jpg")
+            for p in (HOME + "/Pictures", HOME + "/Pictures/Monterra Seasons", mine, HOME + "/Pictures/a.jpg"):
+                self.assertFalse(safe.allowed(p), p)
+            self.assertEqual(len(self.items()["monterra-seasons:pictures"].paths), 8)
+            os.unlink(mine)
+            self.assertEqual(self.go(u, "monterra-seasons:pictures").errors, [])
+            self.assertIn("Monterra Seasons", self.trash())
+            self.assertEqual(sorted(k for k in self.items() if k != "trash"), ["monterra-seasons:list"])
+            self.go("monterra-seasons:list")
+            self.assertEqual(safe.read(lst), HOME + "/Pictures\n")
+        finally:
+            safe.GLib.get_user_special_dir = real
+
+    def test_wallpaper_pack(self):
+        """version 1.1: assistant in its own folder, menu entry, icon, extension that may be switched off"""
+        u = "monterra-seasons@monterra"
+        app = put(".local/share/monterra-seasons/installer.py")
+        put(".local/share/monterra-seasons/login/a.jpg")
+        put(".local/share/applications/monterra-seasons.desktop", '[Desktop Entry]\nName=Pack\nExec=/usr/bin/python3 "%s"\n' % app)
+        put(".local/share/icons/hicolor/scalable/apps/monterra-seasons.svg")
+        put(".config/cinnamon/spices/%s/%s.json" % (u, u))
+        self.lists = {"favorite-apps": ["monterra-seasons.desktop", "firefox.desktop"]}
+        self.assertEqual(self.items(), {})                           # installed, motion and lock screen off
+        os.unlink(app)
+        i = self.items()
+        self.assertEqual({k: v.ticked for k, v in i.items()}, {"monterra-seasons": True, u: True})
+        self.assertEqual(self.go().errors, [])
+        self.assertEqual({p for p in tree() if "monterra" in p}, set())
+        self.assertEqual(self.lists["favorite-apps"], ["firefox.desktop"])
+
+    def test_wallpaper_pack_login(self):
+        k, pic = "monterra-seasons:login", "/usr/share/backgrounds/Monterra-Seasons/Monterra-Winter-Dark.jpg"
+        conf, note = self.sys + "/etc/lightdm/slick-greeter.conf", self.sys + "/etc/lightdm/slick-greeter.monterra-seasons.json"
+        real, clean.ROOT = clean.ROOT, ["/bin/sh", "-c"]
+        ours = "# mine\n[Greeter]\nbackground=%s\nbackground-color=#112233\ndraw-user-backgrounds=false\ntheme-name=Mint-Y\n" % pic
+
+        def lay(old, text=ours):
+            put(pic[1:], base=self.sys)
+            put("etc/lightdm/slick-greeter.conf", text, base=self.sys)
+            put("etc/lightdm/slick-greeter.monterra-seasons.json", old, base=self.sys)
+        try:
+            lay('{"file": true, "values": {"background": "/a b.jpg", "background-color": null, "draw-user-backgrounds": "true"}}')
+            app = put(".local/share/monterra-seasons/installer.py")
+            self.assertEqual(self.items(), {})                       # installed
+            os.unlink(app)
+            self.assertFalse(self.items()[k].ticked)                 # still to be seen
+            r = self.go(k)
+            self.assertEqual((r.errors, r.done), ([], [k]))
+            self.assertEqual(safe.read(conf), "# mine\n[Greeter]\nbackground=/a b.jpg\ndraw-user-backgrounds=true\ntheme-name=Mint-Y\n")
+            self.assertFalse(os.path.exists(note) or os.path.exists(self.sys + os.path.dirname(pic)))
+            self.assertNotIn(k, self.items())
+            lay('{"file": false, "values": {}}', "[Greeter]\nbackground=%s\n" % pic)      # there was no file before
+            self.assertEqual(self.go(k).errors, [])
+            self.assertFalse(os.path.exists(conf))
+            lay("broken")                                            # note damaged: standard of Linux Mint
+            self.assertEqual(self.go(k).errors, [])
+            self.assertEqual(safe.read(conf), "# mine\n[Greeter]\ntheme-name=Mint-Y\n")
+            lay("{}", "[Greeter]\nbackground=/other.jpg\n")          # something else is set by now
+            self.assertTrue(self.items()[k].ticked)
+            self.assertEqual(self.go(k).errors, [])
+            self.assertEqual(safe.read(conf), "[Greeter]\nbackground=/other.jpg\n")
+        finally:
+            clean.ROOT = real
+
     def test_applet_entry(self):
         self.lists = {"enabled-applets": ["panel1:left:0:monterra-menubar@monterra:12", "panel1:right:1:calendar@cinnamon.org:13"]}
         self.go()
@@ -215,7 +355,7 @@ class Monterra(Base):
             put(".config/" + p)
         put(".config/monterra-backup.dconf")
         put(".local/share/flatpak/overrides/global", "[Context]\nfilesystems=~/.themes:ro;xdg-music;~/.icons:ro;xdg-config/gtk-4.0:ro;"
-            "xdg-config/gtk-3.0:ro;\nsockets=x11;\n")
+            "xdg-config/gtk-3.0:ro;\nsockets=wayland;\n")
         put(".config/gtk-4.0/gtk.css", "a { color: red; }\n\n/* monterra-gtk4 – Anfang (von Monterra verwaltet) */\nb {}\n/* monterra-gtk4 – Ende */\n")
         put(".local/bin/cinnamon-settings", "# Monterra – Starter für Cinnamons Systemeinstellungen")
         put(".local/share/monterra/automatik/x.py")
@@ -233,7 +373,7 @@ class Monterra(Base):
         self.assertEqual({p for p in left if not p.startswith(".icons/Monterra-Local")}, {".config/monterra-backup.dconf"})
         self.assertEqual(safe.read(HOME + "/.config/gtk-4.0/gtk.css"), "a { color: red; }\n")
         self.assertIn(".themes/Mint-Y", tree())
-        self.assertEqual(safe.read(HOME + "/.local/share/flatpak/overrides/global"), "[Context]\nfilesystems=xdg-music;\nsockets=x11;\n")
+        self.assertEqual(safe.read(HOME + "/.local/share/flatpak/overrides/global"), "[Context]\nfilesystems=xdg-music;\nsockets=wayland;\n")
         self.assertNotIn(".local/bin/cinnamon-settings", tree())
         self.go("monterra-theme:own")
         self.assertIn("Icon=gimp\n", safe.read(HOME + "/.local/share/applications/gimp.desktop"))

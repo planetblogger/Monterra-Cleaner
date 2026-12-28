@@ -18,6 +18,7 @@ CACHE = os.path.join(HOME, ".cache")
 OWN = os.path.join(DATA, "monterra-cleaner-log")         # protocol and copies of changed files
 
 ROOTS = (".cache", ".config", ".local/share", ".local/bin", ".icons", ".themes", ".cinnamon/configs", ".var/app")
+SEASONS = re.compile(r"Monterra-(Spring|Summer|Autumn|Winter)-(Light|Dark)\.jpg")
 SINGLE_FILES = (".xsession-errors.old", "monterra-installer.log")
 # never removed themselves, and nothing that contains them
 SHARED = (
@@ -60,6 +61,27 @@ def _flatpak_leftover(path, rel):
     return rel.startswith(base + "exports/") and os.path.islink(path) and not os.path.exists(path)
 
 
+def seasons_folder():
+    """<Pictures>/Monterra Seasons – None if the pictures are not on the disk of the home folder"""
+    pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+    if not pictures or not pictures.startswith(HOME + "/") or any(
+            m.startswith(HOME + "/") and (pictures + "/").startswith(m + "/") for m in mounts()):
+        return None
+    return os.path.join(pictures, "Monterra Seasons")
+
+
+def _seasons_leftover(path):
+    """The only thing outside of the folders for settings: the eight pictures by their exact names."""
+    folder = seasons_folder()
+    if path == folder:
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            return False
+        return not os.path.islink(folder) and bool(names) and all(map(SEASONS.fullmatch, names))
+    return os.path.dirname(path) == folder and bool(SEASONS.fullmatch(os.path.basename(path)))
+
+
 def check(path):
     """Raises Refused unless the path may be removed."""
     if not isinstance(path, str) or not os.path.isabs(path) or os.path.normpath(path) != path or "\0" in path:
@@ -67,7 +89,7 @@ def check(path):
     if not path.startswith(HOME + "/"):
         raise Refused("outside of the home folder")
     rel = path[len(HOME) + 1:]
-    if rel not in SINGLE_FILES:
+    if rel not in SINGLE_FILES and not _seasons_leftover(path):
         if not any(rel.startswith(r + "/") for r in ROOTS):
             raise Refused("not in a folder for settings, data or caches")
         for s in SHARED:

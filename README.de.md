@@ -4,17 +4,19 @@
 
 Entfernt, was Programme unter Linux Mint / Cinnamon zurücklassen – vor allem entfernte Programme, Widgets und Erweiterungen der **Monterra**-Reihe. Leichtgewichtig (Python und GTK 3, nichts läuft im Hintergrund) und im Look der übrigen Monterra-Apps.
 
-![Monterra Cleaner](previews/monterra-cleaner.jpg)
+![Monterra Cleaner](previews/01-title.jpg)
+
+> **Nur für Linux Mint 27 Cinnamon (Wayland).** Alle Apps der Monterra-Serie sind ausschließlich für Linux Mint 27 Cinnamon (Wayland) entwickelt und optimiert. Es gibt keinen X11-Support mehr.
 
 | Monterra-Rückstände | Flatpak |
 |---|---|
-| ![Monterra-Rückstände](previews/leftovers.jpg) | ![Flatpak](previews/flatpak.jpg) |
-
-![Bereinigt, dunkles Thema](previews/cleaned-dark.jpg)
+| ![Monterra-Rückstände](previews/02-monterra-leftovers.jpg) | ![Flatpak](previews/03-flatpak.jpg) |
+| **System** | **Bereinigt** |
+| ![System](previews/04-system.jpg) | ![Bereinigt, dunkles Thema](previews/05-cleaned.jpg) |
 
 ## Was er findet
 
-- **Monterra-Rückstände:** Einstellungen, Zwischenspeicher, Menüeinträge, Übersetzungen sowie Einträge in Desktop-Einstellungen, Dock und Standardprogrammen von Monterra Files, Disc Player (auch unter dem früheren Namen), den Widgets der Extension Suite, Dock, Menüleiste, Fenster-Erweiterungen und Thema. Nur, wenn das Programm **nicht** mehr installiert ist.
+- **Monterra-Rückstände:** Einstellungen, Zwischenspeicher, Menüeinträge, Übersetzungen sowie Einträge in Desktop-Einstellungen, Dock und Standardprogrammen von Monterra Files, Disc Player und Analog Audio Recorder (beide auch unter ihren früheren Namen), den Widgets der Extension Suite, dem Wallpaper Pack (4-Seasons, früher Seasons) samt Kopie für den Anmeldebildschirm, Dock, Menüleiste, Sperrbildschirm und Thema, dazu die Fenster-Erweiterungen, die mit Monterra 1.8 weggefallen sind. Nur, wenn das Programm **nicht** mehr installiert ist. Aufnahmen bleiben immer; die Hintergrundbilder des Wallpaper Packs werden angeboten, sind aber nie vorausgewählt. Auch ein Motiv, das der Anmeldebildschirm noch zeigt, ist nie vorausgewählt; beim Entfernen kommt der frühere Anmeldebildschirm zurück.
 - **Entfernte Programme:** Autostart- und Menüeinträge ohne Programm, Einstellungen entfernter Applets/Desklets/Erweiterungen, Einstellungen von rund 25 bekannten kleinen Programmen.
 - **Flatpak:** Ordner in `~/.var/app` und Berechtigungen entfernter Programme, Zwischenspeicher installierter Programme (laufende sind ausgenommen), Menüeinträge und Symbole ins Leere, Laufzeitumgebungen, die kein Programm braucht, abgebrochene Downloads – für dein Konto und mit Passwort systemweit.
 - **Zwischenspeicher:** Browser-Caches, Vorschaubilder, altes Sitzungsprotokoll, seit 90 Tagen unbenutzte Caches, Papierkorb.
@@ -31,6 +33,8 @@ Entfernt, was Programme unter Linux Mint / Cinnamon zurücklassen – vor allem 
 
 ## Installation
 
+Für Linux Mint 27 mit der Sitzung **Cinnamon (Wayland)**, die du auf dem Anmeldebildschirm wählst. X11 wird nicht unterstützt.
+
 ```bash
 bash install.sh
 ```
@@ -39,13 +43,28 @@ Ohne Passwort, alles landet in deinem Benutzerordner. Im Terminal: `bash install
 
 ## Grenzen
 
-Monterras Anpassungen in Firefox- und Thunderbird-Profilen, ein aktiver Anmelde- oder Startbildschirm und Hintergründe im Bilder-Ordner werden nicht angefasst; die ersten beiden macht das Monterra-Setup („Monterra vollständig entfernen“) rückgängig.
+Monterras Anpassungen in Firefox- und Thunderbird-Profilen, ein aktiver Anmelde- oder Startbildschirm und Hintergründe des Themas im Bilder-Ordner werden nicht angefasst; die ersten beiden macht das Monterra-Setup („Monterra vollständig entfernen“) rückgängig.
 
-Programme, die nur aus dem entpackten Ordner gestartet werden, gelten als nicht installiert: Einstellungen von Monterra Files oder Disc Player erscheinen dann als Rückstand, solange sie nicht laufen.
+Programme, die nur aus dem entpackten Ordner gestartet werden, gelten als nicht installiert: Einstellungen von Monterra Files, Disc Player oder Analog Audio Recorder erscheinen dann als Rückstand, solange sie nicht laufen.
 
 ## Tests
 
 `dbus-run-session -- python3 tests/test_clean.py` (arbeitet in einem künstlichen Benutzerordner, nicht als root).
+
+## Die Monterra-Serie
+
+Ein Look für den ganzen Desktop. Die anderen Apps der Serie:
+
+| App | Was es ist |
+|---|---|
+| **[Monterra](https://github.com/planetblogger/Monterra)** | Das Theme selbst: hell und dunkel, Dock, Menüleiste, 13 Akzentfarben, Symbole und Hintergründe |
+| **[Monterra Files](https://github.com/planetblogger/Monterra-Files)** | Dateimanager mit fünf Ansichten, Schnellvorschau, zwei Bereichen und Tags |
+| **[Monterra Disc Player](https://github.com/planetblogger/Monterra-Disc-Player)** | DVD- und Blu-ray-Player mit Disc-Menüs |
+| **[Monterra Analog Audio Recorder](https://github.com/planetblogger/Monterra-Analog-Audio-Recorder)** | Spielt Schallplatten, Kassetten und Tonbänder ab und nimmt sie auf, mit VU-Metern |
+| **[Monterra Extension Suite](https://github.com/planetblogger/Monterra-Extension-Suite)** | Fünf Schreibtisch-Widgets: Wetter, To-Do, Notizen, Uhr, Media Reminder |
+| **Monterra Wallpaper Pack (4-Seasons)** | Acht 4K-Hintergründe mit ruhiger Bewegung, auch für Sperr- und Anmeldebildschirm |
+
+![Die Monterra-Serie](previews/monterra-series.jpg)
 
 ## Lizenz
 

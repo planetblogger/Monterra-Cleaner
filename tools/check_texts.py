@@ -7,6 +7,9 @@ for f in sorted(glob.glob("monterra_cleaner/*.py")):
     for n in ast.walk(ast.parse(open(f, encoding="utf-8").read())):
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("_", "many"):
             used += [a.value for a in n.args[:1 if n.func.id == "_" else 2] if isinstance(a, ast.Constant)]
+sys.path.insert(0, ".")
+from monterra_cleaner.scan import PROGRAMS  # noqa: E402
+used += [p[2] for p in PROGRAMS.values()]
 used, bad = list(dict.fromkeys(used)), 0
 for lang in ("de", "es"):
     p = f"monterra_cleaner/lang/{lang}.json"

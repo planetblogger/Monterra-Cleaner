@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Draws logo, card icons and hero pictures.
-   python3 make_assets.py DISC_PLAYER_LOGO.svg PHOSPHOR_DIR MONTERRA_REPO   (needs rsvg-convert, Pillow)"""
+   python3 make_assets.py FAMILY_LOGO.svg PHOSPHOR_DIR MONTERRA_REPO   (needs rsvg-convert, Pillow)"""
 import io, os, re, subprocess, sys
-from PIL import Image, ImageFilter
+from PIL import Image
 LOGO, PH, REPO = sys.argv[1:4]
 OUT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
@@ -12,10 +12,18 @@ def glyph(name, style="fill"):
     return re.search(r"<svg[^>]*>(.*)</svg>", s, re.S).group(1)
 
 
-# logo: the family logo, a broom on the badge
+# logo: tile, light, shadows and badge of the family logo; the broom large, the Monterra sign on the badge
 s = open(LOGO).read()
-i = s.rindex('<g transform="translate(661')
-s = s[:i] + f'<g transform="translate(671 667) scale(0.8984375)" fill="url(#tile)">{glyph("broom")}</g>\n</svg>\n'
+start = s.index('<g transform="translate(160 160)')
+end = s.index("</svg></g>", start) + len("</svg></g>")
+sign = s[start:end].split(">", 1)[1].rsplit("</g>", 1)[0]
+sign = sign.replace('stroke="#fff" stroke-width="18"', 'stroke="#fff" stroke-width="28"').replace('r="236"', 'r="230"')
+sign = sign.replace('<circle cx="256" cy="256" r="204"/>', '<circle cx="256" cy="256" r="200"/>')
+sign = sign.replace('fill="#FFFFFF" mask', 'fill="url(#tile)" mask')
+broom = f'<g transform="translate(160 160) scale(2.75)" fill="#FFFFFF" filter="url(#sh2)">{glyph("broom")}</g>'
+s = s[:start] + broom + s[end:]
+i = s.rindex("<g transform=")
+s = s[:i] + f'<g transform="translate(676 676) scale(0.4297)">{sign}</g>\n</svg>\n'
 open(f"{OUT}/icons/monterra-cleaner.svg", "w").write(s)
 
 SQ = "M32 5 C50.5 5 59 6.8 59 32 C59 57.2 50.5 59 32 59 C13.5 59 5 57.2 5 32 C5 6.8 13.5 5 32 5 Z"
@@ -25,7 +33,7 @@ C = {"blue": ("#5AB4FF", "#0A84FF"), "grey": ("#B4B4BA", "#85858C"), "red": ("#F
 for name, (g, c) in {
         "overview": ("house", "blue"), "monterra": ("broom", "blue"), "apps": ("package", "orange"),
         "flatpak": ("cube", "teal"), "cache": ("lightning", "green"), "system": ("gear-six", "grey"), "theme": ("paint-brush-broad", "purple"),
-        "files": ("folder", "blue"), "disc": ("disc", "teal"), "widget": ("squares-four", "pink"),
+        "files": ("folder", "blue"), "disc": ("disc", "teal"), "audio": ("cassette-tape", "orange"), "seasons": ("leaf", "green"), "widget": ("squares-four", "pink"),
         "extension": ("puzzle-piece", "green"), "personal": ("note-pencil", "orange"), "trash": ("trash", "red"),
         "browser": ("globe", "blue"), "image": ("image", "teal"), "log": ("list-bullets", "grey"),
         "starter": ("app-window", "purple"), "done": ("check", "green"), "warning": ("warning", "orange"),
