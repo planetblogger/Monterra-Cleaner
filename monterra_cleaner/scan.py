@@ -4,6 +4,7 @@
 # Ticked from the start is only what belongs to a removed Monterra program or what programs build
 # again by themselves. Everything that could be somebody's own work is marked as personal.
 import glob
+import json
 import os
 import re
 import shlex
@@ -168,8 +169,18 @@ UUID = re.compile(r"monterra-[\w-]+@monterra")
 
 
 def app_paths(name):
-    return [*(os.path.join(DATA, name), os.path.join(DATA, name + ".new"), os.path.join(CONFIG, name), os.path.join(CACHE, name),
+    start = os.path.join(CONFIG, "autostart", name + ".desktop")
+    return [*([] if starts_unpacked(start, name) else [start]), *(os.path.join(DATA, name), os.path.join(DATA, name + ".new"), os.path.join(CONFIG, name), os.path.join(CACHE, name),
          os.path.join(BIN, name), os.path.join(APPS, name + ".desktop")), *glob.glob(HICOLOR + "/*/apps/" + name + ".*")]
+
+
+def starts_unpacked(start, name):
+    """an autostart entry for a copy in some other folder, which is still there or on a drive that is not connected"""
+    try:
+        words = shlex.split(starter_command(safe.read(start)) or "")
+    except ValueError:
+        return False
+    return any(os.path.basename(w) == name + ".py" and not program_missing(shlex.quote(w)) for w in words)
 
 
 # program: name, icon, text, former names that no version uses any more
@@ -178,8 +189,12 @@ PROGRAMS = {
     "monterra-disc-player": ("Monterra Disc Player", "disc", "Removed DVD and Blu-ray player", {"monterra-player": "Monterra Player"}),
     "monterra-analog-audio-recorder": ("Monterra Analog Audio Recorder", "audio", "Removed recorder – your recordings stay",
                                        {"monterra-analog": "Monterra Analog"}),
+    "monterra-avision-center": ("Monterra AVision Center", "video", "Removed media center – your pictures, videos and music stay",
+                                {"monterra-multivision": "Monterra MultiVision"}),
     "monterra-seasons": (PACK, "seasons", "Removed wallpaper pack – your pictures stay", {}),
 }
+# their settings folder also holds playlists, profiles, channels and sign-ins: an entry of its own, never ticked
+OWN_WORK = {"monterra-avision-center", "monterra-multivision"}
 # menu entries that belong to the theme or to this program
 NOT_PROGRAMS = {"monterra-symbolwerkstatt", "monterra-cleaner"}
 
@@ -189,9 +204,27 @@ def program_installed(name):
     return os.path.isfile(os.path.join(DATA, name, "installer.py" if name == "monterra-seasons" else name + ".py"))
 
 
-def program_edits(state, name):
+def in_use(state, name):
+    return program_installed(name) or state.running_script(name + ".py")
+
+
+def program_edits(state, name, successor=None):
     entry = name + ".desktop"
-    return mime_edits([entry]) + favorite_edits(state, entry, "nemo.desktop" if name == "monterra-files" else None)
+    new = "nemo.desktop" if name == "monterra-files" else successor and successor + ".desktop"
+    return mime_edits([entry]) + favorite_edits(state, entry, new)
+
+
+def own_work(state, name, title, successor=None):
+    """Playlists, profiles and sign-ins of the media center; successor: name is the former one"""
+    own = os.path.join(CONFIG, name)
+    text = _("With settings, channels and sign-ins – they come back when you install the program again")
+    keyring = youtube_in_keyring(own + "/youtube.json") and not any(in_use(state, n) for n in OWN_WORK)
+    if successor and os.path.exists(os.path.join(CONFIG, successor)):
+        text = _("Old copy – the program uses a new folder under its new name")
+        # both names share one entry in the keyring
+        keyring = keyring and not youtube_in_keyring(os.path.join(CONFIG, successor, "youtube.json"))
+    return Item(name + ":own", "monterra", "personal", _("%s: your playlists and profiles") % title, text, [own],
+                [Edit(_("Sign-in to YouTube in the keyring"), forget_youtube)] if keyring else [], personal=True)
 
 
 def monterra_programs(state):
@@ -206,11 +239,22 @@ def monterra_programs(state):
                     paths.append(service)
                 paths += xlet_paths(FILES_BLUR)
                 edits += xlet_edits(state, FILES_BLUR)
+            if name in OWN_WORK:
+                paths.remove(os.path.join(CONFIG, name))
+                yield own_work(state, name, title)
             yield Item(name, "monterra", icon, title, _(text), paths, edits, ticked=True)
         for old, old_title in former.items():
-            if not state.running_script(old + ".py"):
-                yield Item(old, "monterra", icon, old_title, _("Former name of %s") % title, app_paths(old),
-                           program_edits(state, old), ticked=True)
+            if state.running_script(old + ".py") or old in OWN_WORK and program_installed(old):
+                continue                       # MultiVision 1.8 is still in use until it is updated
+            paths = app_paths(old)
+            if old in OWN_WORK:
+                paths.remove(os.path.join(CONFIG, old))
+                if in_use(state, name) and not os.path.exists(os.path.join(CONFIG, name)):
+                    paths.remove(os.path.join(CACHE, old))         # the new program takes both over at its first start
+                else:
+                    yield own_work(state, old, old_title, name)
+            yield Item(old, "monterra", icon, old_title, _("Former name of %s") % title, paths,
+                       program_edits(state, old, name if program_installed(name) else None), ticked=True)
     # programs this version does not know yet: only if a starter is left whose program is surely gone
     for name in sorted({os.path.basename(p).removesuffix(".desktop") for p in state.starters}
                        | {os.path.basename(p) for p in ls(BIN)}):
@@ -219,6 +263,43 @@ def monterra_programs(state):
             title = starter_name(entry, state.starters.get(entry, "")).removesuffix(".desktop")
             yield Item(name, "monterra", "starter", title, _("Removed Monterra program"), app_paths(name),
                        program_edits(state, name), ticked=True)
+
+
+# the same entry that AVision Center's own "--remove --all" deletes, still under its former name; a keyring that does not exist holds nothing
+FORGET_YOUTUBE = """
+import sys
+import gi
+try:
+    gi.require_version("Secret", "1")
+except ValueError:
+    sys.exit(0)
+from gi.repository import Gio, GLib, Secret
+schema = Secret.Schema.new("io.github.planetblogger.MonterraMultiVision", Secret.SchemaFlags.NONE,
+                           {"use": Secret.SchemaAttributeType.STRING})
+try:
+    Secret.password_clear_sync(schema, {"use": "youtube"}, None)
+except GLib.Error as e:
+    if not e.matches(Gio.dbus_error_quark(), Gio.DBusError.SERVICE_UNKNOWN):
+        sys.exit(e.message)
+"""
+
+
+def youtube_in_keyring(path):
+    """The file is also there without a sign-in, for example after a profile was imported (since MultiVision 1.8);
+    without a keyring the key is in the file itself."""
+    if not os.path.isfile(path):
+        return False
+    try:
+        d = json.loads(safe.read(path))
+        return bool(d.get("signed")) and not d.get("refresh")
+    except (ValueError, AttributeError):
+        return True                            # not readable: better ask the keyring once too often
+
+
+def forget_youtube():
+    """in a process of its own, as a locked keyring may ask for its password first"""
+    subprocess.run(["/usr/bin/python3", "-I", "-c", FORGET_YOUTUBE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                   timeout=60, check=True)
 
 
 def starter_leads_nowhere(state, name):

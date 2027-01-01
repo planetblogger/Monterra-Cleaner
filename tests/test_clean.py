@@ -33,7 +33,14 @@ class Base(unittest.TestCase):
     def setUp(self):
         for n in os.listdir(HOME):
             p = os.path.join(HOME, n)
-            shutil.rmtree(p) if os.path.isdir(p) and not os.path.islink(p) else os.unlink(p)
+            for tries in range(20):              # GVfs may still be writing its notes about the trash
+                try:
+                    shutil.rmtree(p) if os.path.isdir(p) and not os.path.islink(p) else os.unlink(p)
+                    break
+                except OSError:
+                    if tries == 19:
+                        raise
+                    time.sleep(0.05)
         self.sys = tempfile.mkdtemp(prefix="cleaner-sys-", dir=os.path.dirname(HOME))
         scan.SYSTEM = self.sys
         self.lists = {}
@@ -246,6 +253,94 @@ class Monterra(Base):
         self.assertTrue(os.path.exists(music))
         self.assertFalse([p for p in tree() if "monterra-analog" in p])
         self.assertEqual(self.lists["favorite-apps"], ["x.desktop"])
+
+    def test_avision_center(self):
+        n = "monterra-avision-center"
+        for p in (".cache/%s/thumbs/a.jpg", ".cache/%s/log.txt", ".local/bin/%s", ".local/share/%s.new/x",
+                  ".config/autostart/%s.desktop",
+                  ".local/share/applications/%s.desktop", ".local/share/icons/hicolor/scalable/apps/%s.svg"):
+            put(p % n)
+        for f in ("settings.json", "playlists.json", "profiles/a.mmprofile", "web/cookies.sqlite"):
+            put(".config/%s/%s" % (n, f))
+        main = put(".local/share/%s/%s.py" % (n, n))
+        mimes = put(".config/mimeapps.list", "[Default Applications]\nvideo/mp4=%s.desktop;xplayer.desktop;\n" % n)
+        mine = [put("Videos/a.mp4"), put("Music/a.mp3"), put("Pictures/a.jpg"), put("Documents/a.mmprofile")]
+        self.lists = {"favorite-apps": [n + ".desktop", "x.desktop"]}
+        self.assertEqual(self.items(), {})                           # installed
+        os.unlink(main)
+        scan.processes = lambda: [["/usr/bin/python3", "/tmp/unpacked/monterra-avision-center.py"]]
+        self.assertEqual(self.items(), {})                           # running from its unpacked folder
+        scan.processes = lambda: []
+        i = self.items()
+        self.assertEqual({k: v.ticked for k, v in i.items()}, {n: True, n + ":own": False})
+        self.assertTrue(i[n + ":own"].personal)
+        self.assertEqual(i[n + ":own"].edits, [])                    # never signed in: the keyring is left alone
+        self.assertEqual(self.go().errors, [])
+        self.assertEqual(list(k for k in self.items() if k != "trash"), [n + ":own"])
+        self.assertTrue(os.path.isfile(HOME + "/.config/%s/profiles/a.mmprofile" % n))
+        self.assertEqual(safe.read(mimes), "[Default Applications]\nvideo/mp4=xplayer.desktop;\n")
+        self.assertEqual(self.lists["favorite-apps"], ["x.desktop"])
+        for text, there in (('{"client": {"id": "x"}}', False),       # imported with a profile, never signed in
+                            ('{"signed": true, "refresh": "k"}', False), ('{"signed": false}', False),
+                            ("[]", True), ("{broken", True), ('{"client": {"id": "x"}, "signed": true}', True)):
+            put(".config/%s/youtube.json" % n, text)
+            self.assertEqual(bool(self.items()[n + ":own"].edits), there, text)
+        put(".config/%s/lists/a.m3u" % n)
+        put(".config/%s/logos/a.png" % n)
+        real, asked = scan.forget_youtube, []
+        scan.forget_youtube = lambda: asked.append(1)
+        try:
+            self.assertEqual(self.go(n + ":own").errors, [])
+        finally:
+            scan.forget_youtube = real
+        self.assertEqual(asked, [1])
+        self.assertFalse([p for p in tree() if n in p and "Trash" not in p and "cleaner-log" not in p])
+        self.assertTrue(all(map(os.path.exists, mine)))
+
+    def test_avision_unpacked(self):
+        n = "monterra-avision-center"
+        app = put("Downloads/x/%s.py" % n)
+        start = put(".config/autostart/%s.desktop" % n, '[Desktop Entry]\nType=Application\nExec="/usr/bin/python3" "%s" "--autostart"\n' % app)
+        self.assertEqual(self.items(), {})                           # still starts the copy in that folder
+        os.unlink(app)
+        self.assertEqual(self.items()[n].paths, [start])
+        starter = put(".local/bin/" + n)                             # as the installer has it: the starter is left, the program is not
+        put(".config/autostart/%s.desktop" % n, '[Desktop Entry]\nType=Application\nExec="%s" "--autostart"\nTryExec=%s\n' % (starter, starter))
+        self.assertEqual(set(self.items()[n].paths), {start, starter})
+        put(".local/share/%s/%s.py" % (n, n))
+        self.assertEqual(self.items(), {})
+
+    def test_former_multivision(self):
+        new, old = "monterra-avision-center", "monterra-multivision"
+        signed = '{"client": {"id": "x"}, "signed": true}'
+        main = put(".local/share/%s/%s.py" % (old, old))
+        put(".config/%s/youtube.json" % old, signed)
+        put(".cache/%s/log.txt" % old)
+        put(".local/bin/" + old)
+        self.assertEqual(self.items(), {})                           # 1.8 is still installed
+        os.unlink(main)
+        i = self.items()                                             # both programs are gone
+        self.assertEqual({k: v.ticked for k, v in i.items()}, {old: True, old + ":own": False})
+        self.assertEqual(len(i[old + ":own"].edits), 1)
+        put(".local/share/%s/%s.py" % (new, new))                    # updated, not started yet: all this will be taken over
+        self.lists = {"favorite-apps": ["a.desktop", old + ".desktop"]}
+        i = self.items()
+        self.assertEqual(list(i), [old])
+        self.assertFalse([p for p in i[old].paths if "/.config/" in p or "/.cache/" in p])
+        self.go()
+        self.assertEqual(self.lists["favorite-apps"], ["a.desktop", new + ".desktop"])
+        self.assertTrue(os.path.exists(HOME + "/.config/%s/youtube.json" % old) and os.path.exists(HOME + "/.cache/%s/log.txt" % old))
+        put(".config/%s/youtube.json" % new, signed)                 # started: what is left is an old copy
+        i = self.items()
+        self.assertEqual({k: v.ticked for k, v in i.items() if k != "trash"}, {old: True, old + ":own": False})
+        self.assertEqual(i[old + ":own"].edits, [])                  # the keyring belongs to the new program
+        shutil.rmtree(HOME + "/.local/share/" + new)
+        i = self.items()
+        self.assertEqual([len(i[n + ":own"].edits) for n in (new, old)], [1, 0])
+        put(".local/share/%s/%s.py" % (old, old))                    # the former program again: its sign-in stays
+        i = self.items()
+        self.assertNotIn(old + ":own", i)
+        self.assertEqual(i[new + ":own"].edits, [])
 
     def test_unknown_program(self):
         put(".local/share/applications/monterra-new.desktop", "[Desktop Entry]\nName=Monterra New\nExec=\"%s/.local/bin/monterra-new\"\n" % HOME)

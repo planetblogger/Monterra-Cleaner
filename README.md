@@ -16,7 +16,7 @@ Removes what programs leave behind on Linux Mint / Cinnamon – first of all rem
 
 ## What it finds
 
-- **Monterra leftovers:** settings, caches, menu entries, translations, entries in the desktop settings, the dock and the default programs of Monterra Files, Disc Player and Analog Audio Recorder (both also under their former names), the Extension Suite widgets, the Wallpaper Pack (4-Seasons, formerly Seasons) with its copy for the login screen, dock, menubar, lock screen and the theme, plus the window extensions that Monterra 1.8 dropped. Only if the program is **not** installed any more. Recordings always stay; the wallpapers of the pack are offered but never ticked. A wallpaper still in use on the login screen is never ticked either; removing it brings the former login screen back.
+- **Monterra leftovers:** settings, caches, menu entries, translations, entries in the desktop settings, the dock and the default programs of Monterra Files, Disc Player and Analog Audio Recorder (both also under their former names), AVision Center (formerly MultiVision), the Extension Suite widgets, the Wallpaper Pack (4-Seasons, formerly Seasons) with its copy for the login screen, dock, menubar, lock screen and the theme, plus the window extensions that Monterra 1.8 dropped. Only if the program is **not** installed any more. Recordings, pictures, videos and music always stay; the playlists, profiles and sign-ins of AVision Center are offered but never ticked, and so are the wallpapers of the pack. A wallpaper still in use on the login screen is never ticked either; removing it brings the former login screen back.
 - **Removed programs:** start and menu entries without a program, settings of removed applets/desklets/extensions, settings of about 25 well-known small programs.
 - **Flatpak:** folders in `~/.var/app` and permissions of removed programs, caches of installed ones (running programs are left out), menu entries and icons that lead nowhere, runtimes no program needs, interrupted downloads – for your account and, with the password, the whole system.
 - **Caches and trash:** browser caches, preview pictures, old session log, caches unused for 90 days, trash.
@@ -45,7 +45,7 @@ No password needed, everything goes into your home folder. In the terminal: `bas
 
 Changes Monterra made in Firefox and Thunderbird profiles, an active login or start screen and the theme’s wallpapers in your picture folder are not touched; the Monterra setup (“Remove Monterra completely”) undoes the former two.
 
-Programs started only from their unpacked folder count as not installed: settings of Monterra Files, Disc Player or Analog Audio Recorder then appear as leftovers while they are not running.
+Programs started only from their unpacked folder count as not installed: settings of Monterra Files, Disc Player, Analog Audio Recorder or AVision Center then appear as leftovers while they are not running.
 
 ## Tests
 
@@ -59,6 +59,7 @@ One look for the whole desktop. The other apps of the series:
 |---|---|
 | **[Monterra](https://github.com/planetblogger/Monterra)** | The theme itself: light and dark, dock, menu bar, 13 accent colours, icons and wallpapers |
 | **[Monterra Files](https://github.com/planetblogger/Monterra-Files)** | File manager with five views, quick preview, two panes and tags |
+| **[Monterra AVision Center](https://github.com/planetblogger/Monterra-AVision-Center)** | Media centre for pictures, videos, music, web radio, IPTV, YouTube and media libraries |
 | **[Monterra Disc Player](https://github.com/planetblogger/Monterra-Disc-Player)** | DVD and Blu-ray player with disc menus |
 | **[Monterra Analog Audio Recorder](https://github.com/planetblogger/Monterra-Analog-Audio-Recorder)** | Plays and records vinyl, cassettes and tapes, with VU meters |
 | **[Monterra Extension Suite](https://github.com/planetblogger/Monterra-Extension-Suite)** | Five desktop widgets: Weather, To-Do, Notes, Clock, Media Reminder |

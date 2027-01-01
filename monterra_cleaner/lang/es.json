@@ -152,5 +152,10 @@
  "%s: login screen": "%s: pantalla de inicio de sesión",
  "Still in use – your former login screen comes back": "Aún en uso: vuelve tu pantalla de inicio de sesión anterior",
  "Motion and lock screen of the wallpaper pack": "Movimiento y pantalla de bloqueo del paquete de fondos",
- "Copy of the wallpaper for the login screen – no longer in use": "Copia del fondo para la pantalla de inicio de sesión: ya no se usa"
+ "Copy of the wallpaper for the login screen – no longer in use": "Copia del fondo para la pantalla de inicio de sesión: ya no se usa",
+ "Removed media center – your pictures, videos and music stay": "Centro multimedia eliminado: tus fotos, vídeos y música se conservan",
+ "%s: your playlists and profiles": "%s: tus listas y perfiles",
+ "With settings, channels and sign-ins – they come back when you install the program again": "Con ajustes, canales e inicios de sesión: vuelven si instalas de nuevo el programa",
+ "Sign-in to YouTube in the keyring": "Inicio de sesión de YouTube en el depósito de claves",
+ "Old copy – the program uses a new folder under its new name": "Copia antigua: con su nuevo nombre, el programa usa otra carpeta"
 }

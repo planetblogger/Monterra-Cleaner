@@ -33,7 +33,7 @@ C = {"blue": ("#5AB4FF", "#0A84FF"), "grey": ("#B4B4BA", "#85858C"), "red": ("#F
 for name, (g, c) in {
         "overview": ("house", "blue"), "monterra": ("broom", "blue"), "apps": ("package", "orange"),
         "flatpak": ("cube", "teal"), "cache": ("lightning", "green"), "system": ("gear-six", "grey"), "theme": ("paint-brush-broad", "purple"),
-        "files": ("folder", "blue"), "disc": ("disc", "teal"), "audio": ("cassette-tape", "orange"), "seasons": ("leaf", "green"), "widget": ("squares-four", "pink"),
+        "files": ("folder", "blue"), "disc": ("disc", "teal"), "audio": ("cassette-tape", "orange"), "video": ("monitor-play", "purple"), "seasons": ("leaf", "green"), "widget": ("squares-four", "pink"),
         "extension": ("puzzle-piece", "green"), "personal": ("note-pencil", "orange"), "trash": ("trash", "red"),
         "browser": ("globe", "blue"), "image": ("image", "teal"), "log": ("list-bullets", "grey"),
         "starter": ("app-window", "purple"), "done": ("check", "green"), "warning": ("warning", "orange"),

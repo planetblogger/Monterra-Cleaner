@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7 – 2026-12-30
+- Knows Monterra AVision Center 1.10, the new name of Monterra MultiVision, including its autostart entry
+- Leftovers of the former name are found. Settings that the new program has yet to take over at its first start are left alone, and so is MultiVision itself while it is installed
+- Removing the old folder never signs AVision Center out of YouTube
+- A pinned icon of a former name is replaced by the one of the new program, if that is installed
+
+## 1.6.1 – 2026-12-30
+- Compared with Monterra MultiVision 1.8 and its profiles: the YouTube sign-in is only mentioned and removed if there is one in the keyring
+
+## 1.6 – 2026-12-30
+- Knows Monterra MultiVision: program folder, cache, menu entry, icon, dock and default programs of the removed app. Pictures, videos and music are never touched
+- Its playlists, profiles, channels and sign-ins are a personal entry of their own, never ticked; removing it also deletes the YouTube sign-in from the keyring
+
 ## 1.5.1 – 2026-12-28
 - Checked with the Monterra Wallpaper Pack (4-Seasons) 1.2, whose lock and login screen show the wallpapers themselves
 - The extension of the pack says what it is: motion and lock screen
